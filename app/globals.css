@@ -1,0 +1,19 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+body {
+  @apply bg-canvas text-ink antialiased;
+  background-image:
+    radial-gradient(circle at top left, rgba(177, 74, 31, 0.14), transparent 24%),
+    radial-gradient(circle at top right, rgba(35, 68, 58, 0.12), transparent 30%),
+    linear-gradient(180deg, rgba(255, 253, 247, 0.95), rgba(245, 239, 228, 0.95));
+}
+
+::selection {
+  @apply bg-ember/20;
+}
