@@ -184,6 +184,12 @@ def main() -> int:
         print("mode must be preview or apply", file=sys.stderr)
         return 1
 
+    preview = process_presentation(mode, input_path, output_path, settings)
+    print(json.dumps(preview, ensure_ascii=False))
+    return 0
+
+
+def process_presentation(mode: str, input_path: str, output_path: str, settings: dict) -> Dict:
     presentation = Presentation(input_path)
     apply_changes = mode == "apply"
     slide_summaries: List[Dict] = []
@@ -208,19 +214,13 @@ def main() -> int:
     if apply_changes:
         presentation.save(output_path)
 
-    print(
-        json.dumps(
-            {
-                "totalSlides": len(slide_summaries),
-                "movedShapes": total_moved,
-                "excludedShapes": total_excluded,
-                "unchangedShapes": total_unchanged,
-                "slides": slide_summaries,
-            },
-            ensure_ascii=False,
-        )
-    )
-    return 0
+    return {
+        "totalSlides": len(slide_summaries),
+        "movedShapes": total_moved,
+        "excludedShapes": total_excluded,
+        "unchangedShapes": total_unchanged,
+        "slides": slide_summaries,
+    }
 
 
 if __name__ == "__main__":

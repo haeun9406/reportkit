@@ -1,7 +1,6 @@
-import path from "path";
 import { NextResponse } from "next/server";
-import { runPythonScript, withTempDir, writeUploadedFile } from "@/lib/python";
 import { ExtractedSlide } from "@/lib/types";
+import { extractSlidesFromPptx } from "@/lib/ppt-extract";
 import { getSpellcheckService } from "@/services/spellcheck";
 
 export const runtime = "nodejs";
@@ -16,12 +15,7 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "PPTX 파일이 필요합니다." }, { status: 400 });
     }
 
-    const extracted = await withTempDir(async (dir) => {
-      const inputPath = path.join(dir, file.name);
-      await writeUploadedFile(file, inputPath);
-      const stdout = await runPythonScript("extract_ppt_text.py", [inputPath]);
-      return JSON.parse(stdout) as { slides: ExtractedSlide[] };
-    });
+    const extracted = { slides: (await extractSlidesFromPptx(file)) as ExtractedSlide[] };
 
     for (const slide of extracted.slides) {
       console.log(

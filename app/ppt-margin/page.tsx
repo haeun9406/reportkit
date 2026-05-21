@@ -45,6 +45,7 @@ export default function PptMarginPage() {
     }),
     [excludeOptions, margins]
   );
+  const pptApiBaseUrl = process.env.NEXT_PUBLIC_PPT_API_BASE_URL?.trim() ?? "";
 
   async function runProcess(mode: "preview" | "apply") {
     if (!file) {
@@ -61,6 +62,11 @@ export default function PptMarginPage() {
       return;
     }
 
+    if (!pptApiBaseUrl) {
+      setError("NEXT_PUBLIC_PPT_API_BASE_URL이 설정되지 않았습니다.");
+      return;
+    }
+
     setLoading(true);
     setError(null);
     if (mode === "apply") {
@@ -73,7 +79,7 @@ export default function PptMarginPage() {
       formData.append("margins", JSON.stringify(resolvedSettings));
       formData.append("mode", mode);
 
-      const response = await fetch("/api/ppt-margin", {
+      const response = await fetch(`${pptApiBaseUrl}/ppt/align`, {
         method: "POST",
         body: formData
       });
