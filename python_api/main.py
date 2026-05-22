@@ -6,6 +6,7 @@ from pathlib import Path
 from fastapi import FastAPI, File, Form, HTTPException, UploadFile
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
 
 from scripts.ppt_margin import process_presentation
 
@@ -45,12 +46,16 @@ async def align_ppt(
     try:
         with tempfile.TemporaryDirectory(prefix="reportkit-ppt-") as temp_dir:
             input_path = Path(temp_dir) / file.filename
-            output_path = Path(temp_dir) / f"aligned-{file.filename}"
+            output_fd, output_name = tempfile.mkstemp(prefix="aligned-", suffix=".pptx")
+            os.close(output_fd)
+            output_path = Path(output_name)
 
             input_path.write_bytes(await file.read())
             preview = process_presentation(mode, str(input_path), str(output_path), settings)
 
             if mode == "preview":
+                if output_path.exists():
+                    output_path.unlink(missing_ok=True)
                 return JSONResponse(preview)
 
             if not output_path.exists():
@@ -60,6 +65,7 @@ async def align_ppt(
                 path=str(output_path),
                 media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
                 filename=f"aligned-{file.filename}",
+                background=BackgroundTask(output_path.unlink, missing_ok=True),
             )
     except HTTPException:
         raise
