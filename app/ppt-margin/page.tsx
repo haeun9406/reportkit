@@ -73,41 +73,27 @@ export default function PptMarginPage() {
       setSuccess(null);
     }
 
+    const formData = new FormData();
+    formData.append("file", file);
+    formData.append("margins", JSON.stringify(resolvedSettings));
+    formData.append("mode", mode);
+
     try {
-      const formData = new FormData();
-      formData.append("file", file);
-      formData.append("margins", JSON.stringify(resolvedSettings));
-      formData.append("mode", mode);
-
-      const response = await fetch(`${pptApiBaseUrl}/ppt/align`, {
-        method: "POST",
-        body: formData
-      });
-
-      if (!response.ok) {
-        const payload = await response.json().catch(() => null);
-        throw new Error(payload?.error ?? "PPT 여백 정렬 처리에 실패했습니다.");
+      const response = await submitMarginRequest(`${pptApiBaseUrl}/ppt/align`, formData);
+      await handleMarginResponse(response, mode);
+    } catch (directError) {
+      try {
+        const response = await submitMarginRequest("/api/ppt-margin", formData);
+        await handleMarginResponse(response, mode);
+      } catch (fallbackError) {
+        const message =
+          fallbackError instanceof Error
+            ? fallbackError.message
+            : directError instanceof Error
+              ? directError.message
+              : "알 수 없는 오류가 발생했습니다.";
+        setError(message);
       }
-
-      if (mode === "preview") {
-        const payload = (await response.json()) as PptMarginPreviewResponse;
-        setPreview(payload);
-        return;
-      }
-
-      const blob = await response.blob();
-      const disposition = response.headers.get("Content-Disposition");
-      const filename = parseDownloadFilename(disposition) ?? `aligned-${file.name}`;
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement("a");
-      anchor.href = url;
-      anchor.download = filename;
-      anchor.click();
-      URL.revokeObjectURL(url);
-
-      setSuccess("정렬된 PPTX 파일을 생성했습니다.");
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "알 수 없는 오류가 발생했습니다.");
     } finally {
       setLoading(false);
     }
@@ -116,6 +102,42 @@ export default function PptMarginPage() {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     void runProcess("apply");
+  }
+
+  async function submitMarginRequest(endpoint: string, formData: FormData) {
+    return fetch(endpoint, {
+      method: "POST",
+      body: formData
+    });
+  }
+
+  async function handleMarginResponse(response: Response, mode: "preview" | "apply") {
+    if (!response.ok) {
+      const payload = await response.json().catch(() => null);
+      throw new Error(
+        payload?.error ??
+          payload?.detail ??
+          "PPT 여백 정렬 처리에 실패했습니다."
+      );
+    }
+
+    if (mode === "preview") {
+      const payload = (await response.json()) as PptMarginPreviewResponse;
+      setPreview(payload);
+      return;
+    }
+
+    const blob = await response.blob();
+    const disposition = response.headers.get("Content-Disposition");
+    const filename = parseDownloadFilename(disposition) ?? `aligned-${file?.name ?? "presentation.pptx"}`;
+    const url = URL.createObjectURL(blob);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    URL.revokeObjectURL(url);
+
+    setSuccess("정렬된 PPTX 파일을 생성했습니다.");
   }
 
   function handleDragOver(event: DragEvent<HTMLLabelElement>) {
