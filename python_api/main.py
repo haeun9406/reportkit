@@ -31,32 +31,42 @@ async def align_ppt(
     margins: str = Form(...),
     mode: str = Form("apply"),
 ):
-    if mode not in {"preview", "apply"}:
-        raise HTTPException(status_code=400, detail="mode는 preview 또는 apply여야 합니다.")
-
-    if not file.filename or not file.filename.lower().endswith(".pptx"):
-        raise HTTPException(status_code=400, detail="PPTX 파일이 필요합니다.")
-
     try:
+        if mode not in {"preview", "apply"}:
+            raise HTTPException(status_code=400, detail="mode는 preview 또는 apply여야 합니다.")
+
+        if not file.filename or not file.filename.lower().endswith(".pptx"):
+            raise HTTPException(status_code=400, detail="PPTX 파일이 필요합니다.")
+
         settings = json.loads(margins)
     except json.JSONDecodeError as error:
         raise HTTPException(status_code=400, detail="여백 설정 JSON이 올바르지 않습니다.") from error
 
-    with tempfile.TemporaryDirectory(prefix="reportkit-ppt-") as temp_dir:
-        input_path = Path(temp_dir) / file.filename
-        output_path = Path(temp_dir) / f"aligned-{file.filename}"
+    try:
+        with tempfile.TemporaryDirectory(prefix="reportkit-ppt-") as temp_dir:
+            input_path = Path(temp_dir) / file.filename
+            output_path = Path(temp_dir) / f"aligned-{file.filename}"
 
-        input_path.write_bytes(await file.read())
-        preview = process_presentation(mode, str(input_path), str(output_path), settings)
+            input_path.write_bytes(await file.read())
+            preview = process_presentation(mode, str(input_path), str(output_path), settings)
 
-        if mode == "preview":
-            return JSONResponse(preview)
+            if mode == "preview":
+                return JSONResponse(preview)
 
-        if not output_path.exists():
-            raise HTTPException(status_code=500, detail="정렬된 PPTX 파일 생성에 실패했습니다.")
+            if not output_path.exists():
+                raise HTTPException(status_code=500, detail="정렬된 PPTX 파일 생성에 실패했습니다.")
 
-        return FileResponse(
-            path=str(output_path),
-            media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            filename=f"aligned-{file.filename}",
+            return FileResponse(
+                path=str(output_path),
+                media_type="application/vnd.openxmlformats-officedocument.presentationml.presentation",
+                filename=f"aligned-{file.filename}",
+            )
+    except HTTPException:
+        raise
+    except Exception as error:
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": str(error) or "PPT 정렬 처리 중 알 수 없는 오류가 발생했습니다."
+            },
         )
